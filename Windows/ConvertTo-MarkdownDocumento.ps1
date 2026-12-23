@@ -9,10 +9,10 @@
     La primera vez, uvx descarga markitdown desde Internet y lo guarda en su caché.
 
 .PARAMETER RutaEntrada
-    Carpeta que contiene los documentos.
+    Carpeta que contiene los documentos. Si se omite, se elige en una ventana.
 
 .PARAMETER RutaSalida
-    Carpeta donde se guardarán los archivos Markdown. Debe estar fuera de cualquier
+    Carpeta donde se guardarán los archivos Markdown. Si se omite, se elige en una ventana. Debe estar fuera de cualquier
     repositorio de Git, porque el resultado contiene el texto completo de los documentos.
 
 .PARAMETER Extension
@@ -20,6 +20,11 @@
 
 .PARAMETER Sobrescribir
     Reemplaza los archivos Markdown que ya existan. Sin esta opción, se omiten.
+
+.EXAMPLE
+    .\ConvertTo-MarkdownDocumento.ps1
+
+    Pide las dos carpetas en ventanas.
 
 .EXAMPLE
     .\ConvertTo-MarkdownDocumento.ps1 -RutaEntrada "D:\Documentos" -RutaSalida "D:\Markdown"
@@ -31,7 +36,7 @@
     Un archivo por documento, por ejemplo informe.pdf.md, y el resultado de cada conversión.
 
 .NOTES
-    Versión:      1.0.0
+    Versión:      2.0.0
     Requisitos:   Windows PowerShell 5.1, uv (incluye uvx) y acceso a Internet la primera vez.
     Permisos:     Usuario estándar.
     ISO 27001:    No aplica; es una utilidad de apoyo.
@@ -43,12 +48,11 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(Mandatory = $false)]
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Container })]
     [string]$RutaEntrada,
 
-    [Parameter(Mandatory = $true)]
-    [ValidateNotNullOrEmpty()]
+    [Parameter(Mandatory = $false)]
     [string]$RutaSalida,
 
     [Parameter(Mandatory = $false)]
@@ -65,20 +69,60 @@ if (-not (Get-Command -Name uvx -ErrorAction SilentlyContinue)) {
     throw 'No se encontró uvx. Instale uv desde https://docs.astral.sh/uv/ y abra una ventana nueva de PowerShell.'
 }
 
-# Rechazar una carpeta de salida que esté dentro de un repositorio de Git.
-$rutaCompleta = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RutaSalida)
-$carpeta = $rutaCompleta
-while ($carpeta) {
-    if (Test-Path -LiteralPath (Join-Path $carpeta '.git')) {
-        throw "La carpeta de salida está dentro de un repositorio de Git ($carpeta). Elija otra para no publicar evidencias."
+function Test-CarpetaEnGit {
+    param([string]$Carpeta)
+    while ($Carpeta) {
+        if (Test-Path -LiteralPath (Join-Path $Carpeta '.git')) { return $true }
+        $Carpeta = [System.IO.Path]::GetDirectoryName($Carpeta)
     }
-    $carpeta = [System.IO.Path]::GetDirectoryName($carpeta)
-}
-if (-not (Test-Path -LiteralPath $rutaCompleta)) {
-    New-Item -Path $rutaCompleta -ItemType Directory | Out-Null
+    return $false
 }
 
-$documentos = @(Get-ChildItem -LiteralPath $RutaEntrada -File | Where-Object { $Extension -contains $_.Extension })
+function Initialize-Ventana {
+    if (-not [Environment]::UserInteractive -or [Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
+        throw 'Esta sesión no puede mostrar ventanas. Indique los datos con parámetros; vea Get-Help con la opción -Full.'
+    }
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+}
+
+function Select-Carpeta {
+    # Devuelve la carpeta elegida, o nada si el usuario cancela.
+    param([string]$Mensaje, [bool]$PermitirNueva)
+
+    Initialize-Ventana
+    $dialogo = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dialogo.Description = $Mensaje
+    $dialogo.ShowNewFolderButton = $PermitirNueva
+    $duena = New-Object System.Windows.Forms.Form
+    $duena.TopMost = $true
+    try {
+        if ($dialogo.ShowDialog($duena) -eq [System.Windows.Forms.DialogResult]::OK) { return $dialogo.SelectedPath }
+    }
+    finally {
+        $dialogo.Dispose()
+        $duena.Dispose()
+    }
+}
+
+# 1. Elegir las carpetas que no se hayan indicado como parámetros.
+$origen = $RutaEntrada
+if (-not $origen) { $origen = Select-Carpeta -Mensaje 'Seleccione la carpeta con los documentos' -PermitirNueva $false }
+$salida = $RutaSalida
+if ($origen -and -not $salida) { $salida = Select-Carpeta -Mensaje 'Seleccione dónde guardar los archivos Markdown' -PermitirNueva $true }
+if (-not $origen -or -not $salida) {
+    Write-Warning 'Operación cancelada. No se convirtió nada.'
+    return
+}
+
+$rutaCompleta = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($salida)
+if (Test-CarpetaEnGit $rutaCompleta) {
+    throw "La carpeta de salida está dentro de un repositorio de Git ($rutaCompleta). Elija otra para no publicar información."
+}
+if (-not (Test-Path -LiteralPath $rutaCompleta)) { New-Item -Path $rutaCompleta -ItemType Directory | Out-Null }
+
+# 2. Convertir los documentos.
+$documentos = @(Get-ChildItem -LiteralPath $origen -File | Where-Object { $Extension -contains $_.Extension })
 if ($documentos.Count -eq 0) {
     Write-Warning "No hay documentos con estas extensiones: $($Extension -join ', ')"
     return
