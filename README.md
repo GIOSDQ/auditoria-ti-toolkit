@@ -11,6 +11,10 @@ Scripts de PowerShell para recopilar información en auditorías de TI y de ISO/
 | [Red/Test-FiltradoWeb.ps1](Red/Test-FiltradoWeb.ps1) | Categorías de sitios que el filtro web permite | A.8.23 |
 | [Red/Test-PuertosSalida.ps1](Red/Test-PuertosSalida.ps1) | Puertos TCP permitidos hacia Internet | A.8.20 |
 | [Red/Test-SegregacionRed.ps1](Red/Test-SegregacionRed.ps1) | Puertos de otras redes internas que se ven desde el equipo | A.8.20, A.8.22 |
+| [Red/Test-FiltradoWeb.cmd](Red/Test-FiltradoWeb.cmd) | Filtrado web desde CMD, sin PowerShell | A.8.23 |
+| [Red/Test-PuertosSalida.cmd](Red/Test-PuertosSalida.cmd) | Puertos hacia Internet desde CMD, sin PowerShell | A.8.20 |
+| [Red/Test-SegregacionRed.cmd](Red/Test-SegregacionRed.cmd) | Puertos entre redes internas desde CMD, sin PowerShell | A.8.20, A.8.22 |
+| [Red/ConvertTo-ResultadoExcel.ps1](Red/ConvertTo-ResultadoExcel.ps1) | Utilidad: pasa a Excel los resultados de las pruebas de red en CMD | No aplica |
 | [Windows/Get-InformacionEquipo.ps1](Windows/Get-InformacionEquipo.ps1) | Equipo, administradores locales y dominio | A.5.18, A.8.2, A.8.9 |
 | [Windows/Get-InformacionEquipo.cmd](Windows/Get-InformacionEquipo.cmd) | Lo mismo desde CMD, sin PowerShell; guarda texto | A.5.18, A.8.2, A.8.9 |
 | [Windows/ConvertTo-MarkdownDocumento.ps1](Windows/ConvertTo-MarkdownDocumento.ps1) | Utilidad: convierte documentos a Markdown | No aplica |
@@ -27,18 +31,22 @@ Get-Help .\Red\Test-PuertosSalida.ps1 -Full
 
 ### Equipos donde no se permite PowerShell
 
-`Get-InformacionEquipo.cmd` hace las mismas consultas desde CMD, si la autorización lo incluye:
+Hay versiones para CMD de la información del equipo y de las pruebas de red. Úselas solo si la autorización lo incluye. Las de red necesitan `curl.exe`, que viene con Windows 10, Windows 11 y Windows Server 2019 o posterior.
+
+Copie el `.cmd` a una carpeta fuera de este repositorio; ahí mismo guarda el resultado, como texto:
 
 ```bat
 Get-InformacionEquipo.cmd
+Test-PuertosSalida.cmd
+Test-FiltradoWeb.cmd /texto "Web Page Blocked"
+Test-SegregacionRed.cmd /origen "Red de usuarios" /destino "192.168.10.0/24"
 ```
 
-Guarda el resultado en la misma carpeta del archivo `.cmd`. Cópielo antes a una carpeta fuera de este repositorio, o indique otra: `Get-InformacionEquipo.cmd "D:\Evidencias"`.
-
-Luego, en el equipo del auditor, convierta el archivo de texto al mismo libro de Excel:
+Con `/?` cada prueba de red muestra sus opciones. Luego, en el equipo del auditor, convierta el texto a Excel:
 
 ```powershell
 .\Windows\Get-InformacionEquipo.ps1 -ConvertirTexto
+.\Red\ConvertTo-ResultadoExcel.ps1
 ```
 
 ## Antes de ejecutarlos
