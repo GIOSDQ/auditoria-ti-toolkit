@@ -1,0 +1,4 @@
+# Guardar los scripts tal como son, sin cambiar los finales de linea:
+# asi el hash SHA256 coincide en cualquier equipo y los .cmd funcionan al descargarlos.
+*.ps1 -text
+*.cmd -text
