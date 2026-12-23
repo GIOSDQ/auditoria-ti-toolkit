@@ -5,6 +5,8 @@
 ### Agregado
 
 - `Test-SegregacionRed.ps1` 1.0.0: prueba qué puertos se ven entre redes internas.
+- `Test-SegregacionRed.cmd`, `Test-PuertosSalida.cmd` y `Test-FiltradoWeb.cmd` 1.0.0: versiones para CMD, sin PowerShell.
+- `ConvertTo-ResultadoExcel.ps1` 1.0.0: pasa a Excel los resultados de esas tres.
 - `Get-InformacionEquipo.cmd` 1.0.0: versión para CMD, sin PowerShell.
 - `Get-InformacionEquipo.ps1`: opción `-ConvertirTexto`, que pasa a Excel el resultado de la versión de CMD.
 - `.gitattributes`, para que los scripts descargados conserven su hash.
